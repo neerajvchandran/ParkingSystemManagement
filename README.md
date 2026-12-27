@@ -47,15 +47,15 @@ Reservations live in RAM. A reset or power loss clears every reservation. Create
 
 ## Connect to the Wi-Fi and website
 
-Default access point, set near the top of `sketch_oct6a.ino`:
+The ESP32 creates its own access point. Set its name and a unique password near the top of `sketch_oct6a.ino` before uploading:
 
 | Setting | Default |
 | --- | --- |
 | Network name (SSID) | `SmartParking` |
-| Password | `Parking123` |
+| Password | `CHANGE_ME_TO_A_UNIQUE_PASSWORD` (replace this before uploading) |
 | Website address | `http://192.168.4.1` |
 
-Password must be at least 8 characters. The ESP32 prints the name and IP on the Serial Monitor at **115200 baud** after upload:
+Use at least 8 characters. The sketch will not start if the password placeholder is unchanged. The ESP32 prints the name and IP on the Serial Monitor at **115200 baud** after upload:
 
 ```text
 SMART PARKING READY
@@ -67,7 +67,7 @@ Steps:
 
 1. Power the ESP32 and wait until the OLED shows **PARKING** with the bay counts. The first second shows **SMART PARKING**.
 2. On a phone or computer, open Wi-Fi settings and join **SmartParking**.
-3. Enter the password **Parking123** (or whatever you changed it to).
+3. Enter the password you configured in `WIFI_PASSWORD`.
 4. Stay on that network. Traffic to the parking page does not go through the internet, so “connected, no internet” is normal.
 5. Open a browser and go to **http://192.168.4.1**. If Serial Monitor shows a different IP, use that IP instead.
 6. You should see **Smart Parking System**, a summary line, and four slot cards. The page reloads status every 2 seconds.
@@ -79,14 +79,14 @@ If the page says **Website connection error**:
 - Check Serial Monitor for the IP the board actually printed.
 - Only one ESP32 with this sketch should be using the name `SmartParking` nearby.
 
-Change the name or password in the sketch, then upload again:
+Choose your own access point name and password in the sketch, then upload again. Do not reuse a password from another network or publish your configured password:
 
 ```cpp
 const char* WIFI_NAME = "SmartParking";
-const char* WIFI_PASSWORD = "Parking123";
+const char* WIFI_PASSWORD = "CHANGE_ME_TO_A_UNIQUE_PASSWORD";
 ```
 
-Anyone who knows the password can open the site and reserve or cancel bays. The page has no login.
+The placeholder password is intentionally not a usable shared credential. Replace it with a unique password of at least 8 characters before uploading. Anyone who knows that password and connects to the ESP32 access point can open the site and reserve or cancel bays; the website itself has no login.
 
 ## Use the website
 
@@ -95,7 +95,7 @@ Each card is one bay (Slot 1–Slot 4).
 | Status on the card | Meaning |
 | --- | --- |
 | **FREE** | Empty and not reserved. You can reserve it. |
-| **RESERVED/ASSIGNED** | Held for an RFID user. The card shows that user’s UID. Ordinary entrance-sensor entry will not take this bay. |
+| **RESERVED/ASSIGNED** | Held for an RFID user. The card shows the configured user name, not the card UID. Ordinary entrance-sensor entry will not take this bay. |
 | **OCCUPIED** | The bay IR sensor reads LOW (a vehicle is there). |
 
 The line at the top matches the OLED:
@@ -107,7 +107,7 @@ The line at the top matches the OLED:
 1. On a **FREE** card, open **RFID user** and choose User 1, User 2, User 3, or User 4.
 2. Press **Reserve slot**.
 3. A message should say `Reservation created for User N`.
-4. The card changes to **RESERVED/ASSIGNED** and shows that user’s card UID (for example `B3 F3 B6 56`).
+4. The card changes to **RESERVED/ASSIGNED** and shows the selected user name.
 5. **Reserve slot** is disabled until the bay is free again. The dropdown selection is kept when the page refreshes.
 
 A user can hold only one bay. If that user already has a reservation, the site responds `User already has a reservation or assignment`. If the bay was taken between refreshes, it responds `Slot is not available`.
@@ -133,16 +133,16 @@ Use the buttons on the page for normal operation. The extra addresses are there 
 
 ## Use the RFID cards
 
-Four cards are registered in `userUID`. Each row is one user, in the same order as the website dropdown:
+Configure up to four cards in `userUID`. Each row is one user, in the same order as the website dropdown. The public sketch has zero-filled, unconfigured rows rather than real card IDs:
 
-| Website name | Default UID in the sketch |
+| Website name | UID row |
 | --- | --- |
-| User 1 | `B3 F3 B6 56` |
-| User 2 | `D1 83 0F 06` |
-| User 3 | `B3 23 6C 56` |
-| User 4 | `DB F3 F1 05` |
+| User 1 | First row of `userUID` |
+| User 2 | Second row of `userUID` |
+| User 3 | Third row of `userUID` |
+| User 4 | Fourth row of `userUID` |
 
-Replace these with your own cards before a demo (see [Configure and upload](#configure-and-upload)).
+Replace each row with the UID of your own card before use (see [Configure and upload](#configure-and-upload)). An all-zero row is ignored and cannot authorize a card.
 
 **Scan rules**
 
@@ -156,7 +156,7 @@ Replace these with your own cards before a demo (see [Configure and upload](#con
 Hold the card on the RC522 until Serial Monitor prints `Scanned UID:`. A successful scan looks like:
 
 ```text
-Scanned UID: B3 F3 B6 56
+Scanned UID: XX XX XX XX
 RESERVATION VERIFIED: User 1 has slot 1
 GATE OPEN: RFID - VALID RESERVATION
 GATE CLOSED
@@ -164,7 +164,7 @@ GATE CLOSED
 
 RFID does not create a reservation. Create it on the website first, then scan. RFID also does not open the gate for a user who only wants any free bay; that path is the entrance IR sensor.
 
-To read an unknown card, open Serial Monitor at 115200, tap the card, and copy the four bytes from `Scanned UID:` into `userUID`.
+To read a card for your own setup, open Serial Monitor at 115200 and tap the card. Copy the four bytes printed after `Scanned UID:` into that user's row in `userUID`. Do not commit real card UIDs if you want to keep them private.
 
 ## Sensors, lights, display, and gate
 
@@ -263,8 +263,8 @@ RC522 must be powered at 3.3 V. Bay sensors are plain `INPUT` and are treated as
 ## Configure and upload
 
 1. Open `sketch_oct6a.ino`.
-2. Set `WIFI_NAME` and `WIFI_PASSWORD` if you do not want the defaults. Keep the password at least 8 characters.
-3. Put your four card UIDs into `userUID`, one 4-byte row per user. Scan each card once and read `Scanned UID:` at 115200 baud, then type those bytes into the array. User 1 is the first row and the first website option.
+2. Set `WIFI_NAME` and replace `WIFI_PASSWORD` with a unique password of at least 8 characters. Do not reuse a password from another network.
+3. Put your card UIDs into `userUID`, one 4-byte row per user. Scan each card and read `Scanned UID:` at 115200 baud, then type those bytes into the array. User 1 is the first row and the first website option. Keep real UIDs out of public commits if they identify cards you use.
 4. Match the pin table and the LOW-means-detected assumption to your wiring.
 5. Upload the sketch.
 6. Open Serial Monitor at **115200 baud** and note the access point name and IP.
@@ -276,7 +276,7 @@ RC522 must be powered at 3.3 V. Bay sensors are plain `INPUT` and are treated as
 2. Open `http://192.168.4.1`. All four bays should be **FREE**, four green LEDs on, OLED `Free: 4`.
 3. Cover bay 1’s IR sensor. Slot 1 becomes **OCCUPIED**, its red LED turns on, OLED `Occupied: 1`.
 4. Uncover it. The bay returns to **FREE**.
-5. On Slot 2, choose User 1 and press **Reserve slot**. Slot 2 shows **RESERVED/ASSIGNED** and User 1’s UID. OLED `Protected: 1`.
+5. On Slot 2, choose User 1 and press **Reserve slot**. Slot 2 shows **RESERVED/ASSIGNED** and User 1’s name. OLED `Protected: 1`.
 6. Scan User 1’s card. One beep, gate opens, then closes after 3 seconds.
 7. Scan User 1 again before cancelling. One beep again, because the reservation is still there.
 8. Scan a card that has no reservation. Two beeps, gate stays closed.
@@ -288,8 +288,8 @@ RC522 must be powered at 3.3 V. Bay sensors are plain `INPUT` and are treated as
 
 ## Notes and limitations
 
-- This is a demonstration prototype. The site is plain HTTP with no login. Anyone on the access point can reserve and cancel.
-- The sketch contains the Wi-Fi password and the registered card UIDs. Change them before you publish the source, and do not commit real passwords or card IDs you care about.
+- This is a demonstration prototype. The site is plain HTTP with no login. Anyone connected to the ESP32 access point can reserve and cancel, so use a unique access-point password and do not use this design for sensitive or safety-critical access control.
+- The public sketch contains only a password placeholder and unconfigured, zero-filled RFID rows. Set your own values locally before uploading; do not commit your configured password or real card IDs.
 - GPIO 0 (buzzer), GPIO 12 (RFID MOSI), and GPIO 15 (RFID RST) are boot strapping pins on many ESP32 boards. If the board will not boot or will not flash, disconnect those wires, upload, then reconnect them. GPIO 34–39 are input-only, which is why the bay sensors use them.
 - The servo angle, pulse width, and 3 second open time are starting values. Adjust them to the gate you built.
 - `assignedUserForSlot` is reserved in the sketch for a held bay, but the current website only writes `reservedBySlot`. Cancelling clears that reservation. Nothing in this sketch writes a separate long-term assignment.

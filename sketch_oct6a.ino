@@ -12,7 +12,7 @@
 // WIFI WEBSITE
 // =====================================================
 const char* WIFI_NAME = "SmartParking";
-const char* WIFI_PASSWORD = "Parking123";
+const char* WIFI_PASSWORD = "CHANGE_ME_TO_A_UNIQUE_PASSWORD";
 
 WebServer server(80);
 
@@ -79,13 +79,13 @@ const unsigned long GATE_OPEN_TIME = 3000;
 MFRC522 rfid(RFID_SS, RFID_RST);
 
 // =====================================================
-// FOUR REGISTERED RFID USERS
+// FOUR CONFIGURABLE RFID USERS
 // =====================================================
 const byte userUID[4][4] = {
-  {0xB3, 0xF3, 0xB6, 0x56},
-  {0xD1, 0x83, 0x0F, 0x06},
-  {0xB3, 0x23, 0x6C, 0x56},
-  {0xDB, 0xF3, 0xF1, 0x05}
+  {0x00, 0x00, 0x00, 0x00},
+  {0x00, 0x00, 0x00, 0x00},
+  {0x00, 0x00, 0x00, 0x00},
+  {0x00, 0x00, 0x00, 0x00}
 };
 
 const char* userNames[4] = {
@@ -100,23 +100,19 @@ int assignedUserForSlot[4] = {-1, -1, -1, -1};
 // =====================================================
 // RFID AND SLOT HELPERS
 // =====================================================
-String uidString(int user) {
-  String result = "";
-
-  for (int i = 0; i < 4; i++) {
-    if (userUID[user][i] < 0x10) result += "0";
-    result += String(userUID[user][i], HEX);
-    if (i < 3) result += " ";
-  }
-
-  result.toUpperCase();
-  return result;
-}
-
 int findUser(byte* uid, byte size) {
   if (size != 4) return -1;
 
   for (int u = 0; u < 4; u++) {
+    bool configured = false;
+    for (int i = 0; i < 4; i++) {
+      if (userUID[u][i] != 0) {
+        configured = true;
+        break;
+      }
+    }
+    if (!configured) continue;
+
     bool match = true;
 
     for (int i = 0; i < 4; i++) {
@@ -501,7 +497,7 @@ void handleStatus() {
                       : assignedUserForSlot[s];
 
     if (ownerUser != -1) {
-      owner = uidString(ownerUser);
+      owner = userNames[ownerUser];
     }
 
     if (s > 0) json += ",";
@@ -585,6 +581,11 @@ void handleCancel() {
 void setup() {
   Serial.begin(115200);
   delay(500);
+
+  if (String(WIFI_PASSWORD) == "CHANGE_ME_TO_A_UNIQUE_PASSWORD") {
+    Serial.println("Set WIFI_PASSWORD to a unique password before uploading.");
+    while (true) delay(1000);
+  }
 
   // OLED
   Wire.begin(OLED_SDA, OLED_SCL);
